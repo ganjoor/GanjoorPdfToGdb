@@ -1,0 +1,119 @@
+{
+  "poet": "عماد خراسانی",
+  "unmappedSection": "سایر اشعار",
+  "sections": [
+    {
+      "slug": "emga",
+      "title": "ردیف الف",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgb",
+      "title": "ردیف ب",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgt",
+      "title": "ردیف ت",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgch",
+      "title": "ردیف چ",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgd",
+      "title": "ردیف د",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgr",
+      "title": "ردیف ر",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgz",
+      "title": "ردیف ز",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgsh",
+      "title": "ردیف ش",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgqh",
+      "title": "ردیف ق",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgl",
+      "title": "ردیف ل",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgm",
+      "title": "ردیف م",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgn",
+      "title": "ردیف ن",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgv",
+      "title": "ردیف و",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgh",
+      "title": "ردیف ه",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emgy",
+      "title": "ردیف ی",
+      "parent": "غزلیات"
+    },
+    {
+      "slug": "emqds",
+      "title": "قصیده‌ها"
+    },
+    {
+      "slug": "emtrkb",
+      "title": "ترکیب‌ها"
+    },
+    {
+      "slug": "emmsnv",
+      "title": "مثنوی‌ها"
+    },
+    {
+      "slug": "emqt",
+      "title": "قطعه‌ها"
+    },
+    {
+      "slug": "emdbt",
+      "title": "دو بیتی‌ها"
+    },
+    {
+      "slug": "em-rb",
+      "title": "رباعی‌ها"
+    },
+    {
+      "slug": "emnv",
+      "title": "شعر نو",
+      "layout": "free"
+    },
+    {
+      "slug": "emmhl",
+      "title": "اشعار به لهجهٔ محلی (مشهدی)"
+    },
+    {
+      "slug": "emzn",
+      "title": "زندگینامه",
+      "skip": true
+    }
+  ]
+}

@@ -24,6 +24,7 @@ public sealed class MainForm : Form
     private readonly Button _btnStart = new();
     private readonly Button _btnTest = new();
     private readonly Button _btnTips = new();
+    private readonly Button _btnWp = new();
     private readonly Button _btnAssemble = new();
     private readonly Button _btnStop = new();
     private readonly Button _btnOpen = new();
@@ -148,9 +149,11 @@ public sealed class MainForm : Form
         SetupButton(_btnStop, "توقف");
         SetupButton(_btnOpen, "باز کردن پوشهٔ خروجی");
         SetupButton(_btnLink, "پیوند به گنجور / نسک‌بان…");
+        SetupButton(_btnWp, "تبدیل از وردپرس…");
+        _btnWp.Click += (_, _) => { using var f = new WordpressForm(_out.Text); f.ShowDialog(this); };
         SetupButton(_btnTips, "راهنمای فایل‌های خروجی");
         _btnTips.Click += (_, _) => TipsDialog.ShowFor(this, "راهنمای فایل‌های خروجی", null);
-        buttons.Controls.AddRange(new Control[] { _btnStart, _btnTest, _btnAssemble, _btnStop, _btnOpen, _btnLink, _btnTips });
+        buttons.Controls.AddRange(new Control[] { _btnStart, _btnTest, _btnAssemble, _btnStop, _btnOpen, _btnLink, _btnWp, _btnTips });
 
         // ---- progress
         var progress = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, RowCount = 2 };

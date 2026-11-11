@@ -17,6 +17,10 @@ Usage:
                    (links the poems of a published .gdb to the pages of the PDF on naskban.ir; user and password come from
                     NASKBAN_USER / NASKBAN_PASSWORD or --user / --password)
 
+  pdf2gdb wp2gdb   --xml export.xml --out outdir [--sections wordpress-sections.json] [--poet "name"] [--order-by-id] [--include-drafts]
+                   (converts the poems of a WordPress export - a poet's blog - to a .gdb; no AI needed. Without --sections a mapping
+                    of the categories is generated into the output folder, to be edited and used for the next run)
+
 Options:
   --pdf <file>          source PDF (needs poppler's pdftoppm/pdfinfo: next to the app in a "poppler" folder, --poppler-dir, or PATH)
   --images-dir <dir>    folder of page images instead of a PDF (Nth file = page N)
@@ -40,6 +44,7 @@ The API key is read from GDB_API_KEY or OPENAI_API_KEY (preferred) or the config
 
         string command = args[0];
         if (command == "link") return await LinkAsync(args.Skip(1).ToArray());
+        if (command == "wp2gdb") return WordpressConvert(args.Skip(1).ToArray());
         if (command is not ("run" or "assemble")) { Console.Error.WriteLine("Unknown command: " + command + "\n\n" + Usage); return 2; }
 
         try
@@ -127,13 +132,41 @@ The API key is read from GDB_API_KEY or OPENAI_API_KEY (preferred) or the config
         }
     }
 
+    private static int WordpressConvert(string[] args)
+    {
+        try
+        {
+            var opt = ParseOptions(args);
+            var cfg = AppConfig.Load(opt.GetValueOrDefault("config"));
+            var o = new GanjoorPdfToGdb.Wordpress.WpOptions
+            {
+                XmlPath = Req(opt, "xml"),
+                OutDir = Req(opt, "out"),
+                SectionsPath = opt.GetValueOrDefault("sections"),
+                PoetName = opt.GetValueOrDefault("poet"),
+                FileStem = opt.GetValueOrDefault("name"),
+                OrderById = opt.ContainsKey("order-by-id"),
+                IncludeDrafts = opt.ContainsKey("include-drafts")
+            };
+            var r = GanjoorPdfToGdb.Wordpress.WpConverter.Run(o, cfg, Console.WriteLine);
+            Console.WriteLine($"Done: {r.Categories} categories, {r.Poems} poems, {r.VerseRows} verse rows; {r.Issues.Count} item(s) to review.");
+            Console.WriteLine($"  {r.GdbPath}\n  {r.JsonPath}\n  {r.ReportPath}");
+            return 0;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine("error: " + ex.Message);
+            return 2;
+        }
+    }
+
     private static Dictionary<string, string> ParseOptions(string[] a)
     {
         var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < a.Length; i++)
         {
             if (!a[i].StartsWith("--")) throw new ArgumentException("Unexpected argument: " + a[i]);
-            if (a[i] is "--include-prose" or "--preview" or "--first-page-only" or "--machine") { d[a[i][2..]] = "true"; continue; }
+            if (a[i] is "--include-prose" or "--preview" or "--first-page-only" or "--machine" or "--order-by-id" or "--include-drafts") { d[a[i][2..]] = "true"; continue; }
             if (i + 1 >= a.Length) throw new ArgumentException("Missing value for " + a[i]);
             d[a[i][2..]] = a[++i];
         }
