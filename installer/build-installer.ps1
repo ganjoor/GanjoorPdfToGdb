@@ -1,10 +1,10 @@
 ﻿<#
- Builds the Windows installer:  powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 [-Version 1.0.1]
+ Builds the Windows installer:  powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 [-Version 1.0.2]
  Needs: .NET 10 SDK and Inno Setup 6 (https://jrsoftware.org/isdl.php; or: winget install JRSoftware.InnoSetup).
  Optional: put the unzipped poppler folder in src\GanjoorPdfToGdb.WinForms\poppler first; it is shipped inside the app,
  so end users do not have to install poppler themselves.
 #>
-param([string]$Version = "1.0.0")
+param([string]$Version = "1.0.2")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $proj = Join-Path $root "src\GanjoorPdfToGdb.WinForms\GanjoorPdfToGdb.WinForms.csproj"

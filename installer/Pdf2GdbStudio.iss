@@ -1,6 +1,6 @@
 ﻿; Inno Setup 6 script (https://jrsoftware.org/isinfo.php). Built by build-installer.ps1, which passes /DAppVersion and /DSourceDir.
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.2"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\publish\win-x64"
