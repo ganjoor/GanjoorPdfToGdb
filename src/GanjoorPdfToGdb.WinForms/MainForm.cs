@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace GanjoorPdfToGdb.WinForms;
 
@@ -48,7 +48,7 @@ public sealed class MainForm : Form
         _cfg = LoadConfig();
 
         Icon = AppIcon.Get();
-        Text = "تبدیل کتاب اسکن‌شده به GDB";
+        Text = $"تبدیل کتاب اسکن‌شده به GDB — {typeof(MainForm).Assembly.GetName().Version?.ToString(3) ?? Application.ProductVersion}";
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(860, 720);
         MinimumSize = new Size(640, 420);
