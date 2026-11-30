@@ -51,12 +51,22 @@ Any verse_row may also carry "marginNumber": the number printed in the margin at
 (verse counters such as 3840, 3845), exactly as printed, and "uncertainWords": a list of the specific words
 (copied exactly as you transcribed them) that you are genuinely unsure about.
 
+CRITICAL — identify the main-text region and editorial footnote region BEFORE transcribing.
+Use font size, line spacing, numbered annotations, explanatory prose and separators (a separator is not required).
+Region takes precedence over layout and poetic meter. Poetry quoted in editorial notes, manuscript variants or
+commentary is footnote text, even when arranged in two columns or centered. Preserve both hemistichs in a
+footnote block, not a verse_row. Once the bottom footnote region begins, all remaining content belongs to it,
+including unnumbered continuation lines and quoted examples. Emit blocks in physical top-to-bottom order;
+never group all poetry ahead of footnotes. A page may contain only continued footnotes: use pageKind other
+and return its footnote blocks. Before returning JSON, verify that every verse_row belongs to the main text.
+Main-text poetry in a prose book is still eligible; editorial footnotes are not.
+
 Rules:
 1. Transcribe EXACTLY what is printed. Never correct, modernize, complete from memory, or substitute a verse you know.
    If a specific word is unclear, give your best reading and list that word in "uncertainWords" on that row.
    Use it sparingly: most lines have none. Dense print, small type or words printed close together are NOT
    a reason to flag a line when you can read it; leave "uncertainWords" out for such lines.
-2. One verse_row per printed line. A centered couplet printed on two stacked lines is TWO centered rows.
+2. One verse_row per printed line of MAIN-TEXT poetry. A centered couplet printed on two stacked lines is TWO centered rows.
 3. Margin numbers, running headers, page numbers and footnote markers such as (۱) must NOT appear inside verse text.
 4. Use normal Persian orthography: a space between words even if the print runs them together, and a
    zero-width non-joiner (U+200C) where Persian requires it (می‌روم، کتاب‌ها، خانه‌اش). Use Persian ی and ک.
@@ -64,7 +74,7 @@ Rules:
 5. pageKind is "poetry" ONLY when the main content of the page is the book's own verses. A page of prose
    that merely quotes verses (a preface, commentary) is "prose". Title pages, tables of contents and
    indexes get their own kinds. Do not transcribe pages that are not poetry: for them return an empty
-   blocks array.
+   blocks array, except editorial footnotes which may be preserved as footnote blocks.
 6. A poem that began on a previous page continues without a heading: set "startsMidPoem": true and emit
    its rows first. Use the provided context to decide.
 7. Poem numbers printed as headings (e.g. 782) go into poem_heading.number; keep the digits as printed.
@@ -105,6 +115,16 @@ Block types:
   {"type":"footnote","text":"..."}              notes printed at the bottom of the page.
   {"type":"ornament","text":"..."}              decorative separators.
 
+CRITICAL — identify the main-text region and editorial footnote region BEFORE transcribing.
+Use font size, line spacing, numbered annotations, explanatory prose and separators (a separator is not required).
+Region takes precedence over layout and poetic meter. Poetry quoted in editorial notes, manuscript variants or
+commentary is footnote text, even when arranged in two columns or centered. Preserve both hemistichs in a
+footnote block, not a verse_row. Once the bottom footnote region begins, all remaining content belongs to it,
+including unnumbered continuation lines and quoted examples. Emit blocks in physical top-to-bottom order;
+never group all poetry ahead of footnotes. A page may contain only continued footnotes: use pageKind other
+and return its footnote blocks. Before returning JSON, verify that every verse_row belongs to the main text.
+Main-text poetry in a prose book is still eligible; editorial footnotes are not.
+
 Rules:
 1. Transcribe EXACTLY what is printed. Never correct, modernize, summarize, complete from memory or skip text.
    If a specific word is unclear, give your best reading and list it in "uncertainWords" (an array on that block;
@@ -114,7 +134,7 @@ Rules:
    or at a visible paragraph indent. Text between two verse groups is a separate paragraph.
 3. If the first lines of the page continue a paragraph that was cut off at the end of the previous page, put them in
    the FIRST block with "continuesPreviousPage": true (use the provided context). Otherwise false.
-4. Verses quoted inside a sentence stay in the paragraph text. Only verses set off on their own lines are verse_rows.
+4. Verses quoted inside a sentence stay in the paragraph text. Only main-text verses set off on their own lines are verse_rows.
 5. NOT part of the text: the running header, page number, line counters printed in the margin (5, 10, 15, ...),
    margin labels such as «قطعه»، «رباعی»، «مطلع»، «بیت»، underlines or marks, footnote markers such as (۱).
 6. Use normal Persian orthography: a space between words, a zero-width non-joiner (U+200C) where Persian requires it

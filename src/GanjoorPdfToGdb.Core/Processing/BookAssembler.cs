@@ -11,6 +11,7 @@ public sealed class BookAssembler
     private readonly Book _book;
     private readonly HashSet<string> _knownSections;
 
+    private Category? _initialUnknown;
     private Category? _cat;   // where new poems go (a sub-section when one is open)
     private Category? _top;   // the current main section
     private Poem? _poem;
@@ -65,13 +66,15 @@ public sealed class BookAssembler
         bool wanted = page.PageKind == "poetry" || (_cfg.IncludeProse && page.PageKind == "prose");
         if (!wanted)
         {
+            foreach (var b in page.Blocks.Where(b => b.Type == "footnote")) SaveFootnote(b, page.PdfPage);
             _book.SkippedPages++;
             return;
         }
         _book.PoetryPages++;
 
         // A running header that names a known section switches the category if the model missed the heading.
-        bool hasCategoryBlock = page.Blocks.Any(b => b.Type == "category_heading");
+        var mainBlocks = _cfg.StrictFootnoteBoundary ? page.Blocks.TakeWhile(b => b.Type != "footnote") : page.Blocks.AsEnumerable();
+        bool hasCategoryBlock = mainBlocks.Any(b => b.Type == "category_heading");
         if (!hasCategoryBlock && !string.IsNullOrWhiteSpace(page.RunningHeader))
         {
             string key = TextNormalizer.LooseKey(page.RunningHeader);
@@ -79,13 +82,30 @@ public sealed class BookAssembler
                 && (_top == null || TextNormalizer.LooseKey(_top.Title) != key)) // the header of the enclosing section is not a switch
             {
                 string headerTitle = TextNormalizer.Normalize(page.RunningHeader, _cfg);
-                StartCategory(headerTitle, page.PdfPage);
+                if (_cat != null && ReferenceEquals(_cat, _initialUnknown) && _book.Categories.Count == 1)
+                {
+                    _cat.Title = headerTitle;
+                    foreach (var poem in _cat.Poems)
+                        if (poem.TitleFromNumber && poem.PrintedNumber != null)
+                            poem.Title = ApplyTemplate(_cfg.PoemTitleTemplate, poem.PrintedNumber, headerTitle);
+                    _initialUnknown = null;
+                    _book.Issues.Add($"page {page.PdfPage}: initial unknown category renamed to «{headerTitle}»; open poem preserved");
+                }
+                else StartCategory(headerTitle, page.PdfPage);
                 _book.Issues.Add($"page {page.PdfPage}: category «{headerTitle}» taken from the running header (no heading block)");
             }
         }
 
+        bool inFootnotes = false;
+        int corrected = 0;
         foreach (var b in page.Blocks)
         {
+            if (b.Type == "footnote") inFootnotes = true;
+            if (_cfg.StrictFootnoteBoundary && inFootnotes && b.Type != "footnote")
+            {
+                if (b.Type != "ornament") { SaveFootnote(b, page.PdfPage); corrected++; }
+                continue;
+            }
             switch (b.Type)
             {
                 case "category_heading":
@@ -109,9 +129,7 @@ public sealed class BookAssembler
                     AddRow(b, page);
                     break;
                 case "footnote":
-                    _book.DroppedFootnotes++;
-                    if (!string.IsNullOrWhiteSpace(b.Text))
-                        _book.Footnotes.Add(new FootnoteInfo(page.PdfPage, TextNormalizer.Normalize(b.Text, _cfg)));
+                    SaveFootnote(b, page.PdfPage);
                     break;
                 case "prose":
                     if (_cfg.IncludeProse) AddParagraph(b, page);
@@ -119,6 +137,15 @@ public sealed class BookAssembler
                 // ornaments (and prose when IncludeProse is off) are ignored.
             }
         }
+        if (corrected > 0) _book.Issues.Add($"page {page.PdfPage}: strict footnote boundary reclassified {corrected} block(s) as footnotes; preserved in sidecar");
+    }
+
+    private void SaveFootnote(Block b, int page)
+    {
+        _book.DroppedFootnotes++;
+        string text = string.Join(" | ", new[] { b.Text, b.Right, b.Left, b.Number }
+            .Where(t => !string.IsNullOrWhiteSpace(t)));
+        if (text.Length > 0) _book.Footnotes.Add(new FootnoteInfo(page, TextNormalizer.Normalize(text, _cfg)));
     }
 
     private void StartCategory(string title, int page, Category? parent = null)
@@ -323,6 +350,7 @@ public sealed class BookAssembler
         if (_cat != null) return;
         _cat = new Category { Title = _cfg.UnknownCategoryTitle, PdfPageStart = page };
         _top = _cat;
+        _initialUnknown = _cat;
         _book.Categories.Add(_cat);
         _book.Issues.Add($"page {page}: verses found before any section heading; placed in category «{_cat.Title}»");
     }

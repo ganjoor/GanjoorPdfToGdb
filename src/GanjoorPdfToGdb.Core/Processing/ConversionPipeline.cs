@@ -7,6 +7,7 @@ public sealed class PageCacheEntry
 {
     public int PdfPage { get; set; }
     public string Model { get; set; } = "";
+    public string? PromptHash { get; set; }
     public int PromptTokens { get; set; }
     public int CompletionTokens { get; set; }
     public string AnalyzedAt { get; set; } = "";
@@ -81,14 +82,17 @@ public sealed class ConversionPipeline
 
     private async Task<PageResult> GetPageResultAsync(int page, PageContext ctx, CancellationToken ct)
     {
+        string prompt = PagePrompts.For(_cfg);
+        string promptHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(prompt)));
         string cachePath = Path.Combine(PagesDir, page.ToString("D4") + ".json");
         if (File.Exists(cachePath))
         {
             try
             {
                 var entry = JsonSerializer.Deserialize<PageCacheEntry>(File.ReadAllText(cachePath), PageResult.Json);
-                if (entry?.Result != null)
+                if (entry?.Result != null && (_client == null || entry.PromptHash == promptHash))
                 {
+                    if (entry.PromptHash != promptHash) _log($"  page {page}: using older prompt cache in assemble-only mode");
                     entry.Result.PdfPage = page;
                     Stats.PagesFromCache++;
                     return entry.Result;
@@ -112,7 +116,7 @@ public sealed class ConversionPipeline
         {
             try
             {
-                ChatResult chat = await _client.CompleteAsync(PagePrompts.For(_cfg), userText, png, ct);
+                ChatResult chat = await _client.CompleteAsync(prompt, userText, png, ct);
                 Stats.PromptTokens += chat.PromptTokens;
                 Stats.CompletionTokens += chat.CompletionTokens;
 
@@ -124,6 +128,7 @@ public sealed class ConversionPipeline
                 {
                     PdfPage = page,
                     Model = _cfg.Model,
+                    PromptHash = promptHash,
                     PromptTokens = chat.PromptTokens,
                     CompletionTokens = chat.CompletionTokens,
                     AnalyzedAt = DateTime.UtcNow.ToString("o"),
