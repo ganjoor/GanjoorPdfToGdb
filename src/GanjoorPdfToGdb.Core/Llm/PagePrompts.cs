@@ -6,6 +6,7 @@ namespace GanjoorPdfToGdb;
 public sealed class PageContext
 {
     public string? CurrentCategory { get; set; }
+    public string? CurrentMainCategory { get; set; }
     public string? CurrentPoemTitle { get; set; }
     public string? CurrentPoemNumber { get; set; }
     public string? LastMarginNumber { get; set; }
@@ -145,14 +146,102 @@ Rules:
 8. Do not invent headings, paragraphs or rows that are not visible.
 """;
 
-    public static string For(AppConfig cfg) => cfg.IncludeProse ? SystemProse : System;
+    /// <summary>Transcription of handwritten Persian manuscripts; uses the existing JSON contract.</summary>
+    public const string SystemManuscript = """
+You are transcribing a historical Persian manuscript, not editing an edition.
+The image may show one manuscript leaf side or a spread of two facing pages.
+Return ONLY a valid JSON object, without Markdown.
 
-    public static string BuildUserText(int pdfPage, PageContext ctx)
+Schema:
+{
+  "pageKind": "prose | poetry | contents | index | title | blank | other",
+  "printedPageLabel": null,
+  "runningHeader": null,
+  "startsMidPoem": false,
+  "blocks": [],
+  "notes": null
+}
+Use these block types and fields:
+{"type":"category_heading","text":"visible heading","level":1}
+{"type":"category_heading","text":"visible subheading","level":2}
+{"type":"poem_heading","text":"visible story or poem title","number":null}
+{"type":"prose","text":"continuous text","continuesPreviousPage":false}
+{"type":"verse_row","layout":"two_column","right":"right hemistich","left":"left hemistich"}
+{"type":"verse_row","layout":"centered","text":"one centered line"}
+{"type":"verse_row","layout":"single","text":"one full-width verse line"}
+{"type":"footnote","text":"separate marginal or editorial annotation"}
+{"type":"ornament","text":"visible decorative separator"}
+A prose, verse or heading block can include "uncertainWords": ["specific reading","[ناخوانا]"].
+For verse counters only, use "marginNumber" if actually present.
+
+IMAGE AND ORDER
+- Inspect the page layout first. For a two-page Persian spread, read the ENTIRE right page
+  from top to bottom, then the ENTIRE left page from top to bottom. Never alternate
+  between lines of separate pages. Distinguish two facing pages from verse columns.
+- Transcribe every visible main-text line in order, including incomplete initial and final
+  sentences, red or rubricated words, Arabic quotations, prayers and verses.
+  Do not repeat text from the previous page. Context is only for continuity, never evidence
+  for missing words. Do not copy a catchword at the bottom of a leaf into the main text.
+- Distinguish the primary text from page numbers, seals, ownership notes, catchwords,
+  decoration and unrelated marginalia. Do not treat all text after a marginal note as a
+  footnote. Keep marginal/editorial notes separate; resume the main text in reading order.
+  When the status of an annotation is ambiguous, record that uncertainty in notes.
+
+FIDELITY
+- Read what is visible, not what a familiar quotation, verse or modern edition would say.
+  No paraphrase, correction, modernization, completion from memory, translation or
+  omission. Preserve original words, spelling, negation, proper names and Arabic.
+  Use Persian ی and ک, sensible word spacing and half spaces; do not add diacritics
+  unless visible. Do not silently normalize archaic spellings or grammatical forms.
+- If a word has a defensible but uncertain reading, write it and list that exact reading
+  in uncertainWords on its block. If no reading is defensible, insert [ناخوانا] at the
+  precise location and list "[ناخوانا]" in uncertainWords. Use one marker per unreadable
+  span; never fabricate coherent text to fill it. Do not flag clearly legible words.
+- Check every line against the image before returning JSON, especially beginnings/endings,
+  ن/ب/ت/ث/ی, dots, negative particles, names, Arabic letters and quoted verse.
+  Ensure no main-text line or entire page half has been skipped. Do not add a line
+  or a repeated header just to make the output look complete.
+
+STRUCTURE
+- Use category_heading level 1 for a visible major division (e.g. «قسم دوم»).
+  A باب within a قسم is level 2, even if its parent began on a previous page.
+  If there is no enclosing division, a باب can be level 1. Never create an invented
+  parent, title, chapter number or summary. A «حکایت» marker introducing a new tale
+  is a poem_heading; transcribe only the printed marker/title, not the following sentence.
+- Join physical prose lines with spaces into paragraphs; split at genuine headings,
+  story starts, verse groups and visible paragraph breaks. Do not join two stories.
+  For prose that continues from the preceding page, set continuesPreviousPage on the
+  first prose block. Preserve that text even if its beginning is absent.
+- Only visibly separate poetry is verse_row. For two hemistichs on one line, keep both
+  right and left parts. If two hemistichs are on separate stacked lines, use two centered
+  rows. A single visible line is single/centered as appropriate; never invent its pair.
+- Use prose or poetry for pages of the work itself (including prefaces). Title/contents/
+  index/blank pages may have no main-text blocks, but do not classify a page as title
+  merely because it has an illuminated heading. Never skip a readable main-text page.
+""";
+
+    public static string For(AppConfig cfg)
+    {
+        if (!cfg.ManuscriptMode)
+            return cfg.IncludeProse ? SystemProse : System;
+
+        return SystemManuscript + (cfg.IncludeProse
+            ? "\nTranscribe both prose and verse; preserve every main-text paragraph."
+            : "\nThis run is poetry-only: keep main-text headings and verse; omit prose blocks. "
+              + "A prose-only page may have no blocks. Do not classify ordinary prose as verse.");
+    }
+
+    public static string BuildUserText(int pdfPage, PageContext ctx, bool manuscript = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"PDF page index: {pdfPage}");
         sb.AppendLine("Context from the previous page (may be empty):");
         sb.AppendLine($"- current section: {ctx.CurrentCategory ?? "(none yet)"}");
+        if (manuscript)
+        {
+            sb.AppendLine($"- enclosing main division: {ctx.CurrentMainCategory ?? "(none yet)"}");
+            sb.AppendLine("Use context only to continue correctly; transcribe the attached image, not the context.");
+        }
         sb.AppendLine($"- last poem: {ctx.CurrentPoemTitle ?? "(none)"}  number: {ctx.CurrentPoemNumber ?? "(none)"}");
         if (ctx.LastMarginNumber != null) sb.AppendLine($"- last margin number seen: {ctx.LastMarginNumber}");
         if (ctx.LastRows.Count > 0)

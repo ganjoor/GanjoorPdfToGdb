@@ -43,6 +43,7 @@ public sealed class BookAssembler
         var ctx = new PageContext
         {
             CurrentCategory = _cat?.Title,
+            CurrentMainCategory = _top?.Title,
             CurrentPoemTitle = _poem?.Title,
             CurrentPoemNumber = _poem?.PrintedNumber,
             LastMarginNumber = _lastMargin
@@ -73,7 +74,13 @@ public sealed class BookAssembler
         _book.PoetryPages++;
 
         // A running header that names a known section switches the category if the model missed the heading.
-        var mainBlocks = _cfg.StrictFootnoteBoundary ? page.Blocks.TakeWhile(b => b.Type != "footnote") : page.Blocks.AsEnumerable();
+        bool strictFootnoteBoundary = _cfg.StrictFootnoteBoundary && !_cfg.ManuscriptMode;
+        var mainBlocks = strictFootnoteBoundary
+            ? page.Blocks.TakeWhile(b => b.Type != "footnote")
+            : page.Blocks.AsEnumerable();
+
+        if (_cfg.ManuscriptMode)
+            ReportManuscriptUncertainty(page);
         bool hasCategoryBlock = mainBlocks.Any(b => b.Type == "category_heading");
         if (!hasCategoryBlock && !string.IsNullOrWhiteSpace(page.RunningHeader))
         {
@@ -101,7 +108,7 @@ public sealed class BookAssembler
         foreach (var b in page.Blocks)
         {
             if (b.Type == "footnote") inFootnotes = true;
-            if (_cfg.StrictFootnoteBoundary && inFootnotes && b.Type != "footnote")
+            if (strictFootnoteBoundary && inFootnotes && b.Type != "footnote")
             {
                 if (b.Type != "ornament") { SaveFootnote(b, page.PdfPage); corrected++; }
                 continue;
@@ -229,7 +236,9 @@ public sealed class BookAssembler
         EnsurePoem(page.PdfPage);
 
         var last = _poem!.Rows.Count > 0 ? _poem.Rows[^1] : null;
-        if (b.ContinuesPreviousPage && last is { Layout: "paragraph" })
+        // A manuscript continuation remains a separate paragraph row
+        // so its actual source page and uncertainty flags are preserved.
+        if (!_cfg.ManuscriptMode && b.ContinuesPreviousPage && last is { Layout: "paragraph" })
         {
             last.Text = last.Text + " " + text;
             if (fn) last.Flags.Add("footnote-marker-removed");
@@ -239,6 +248,7 @@ public sealed class BookAssembler
         if (b.UncertainWords != null)
             foreach (string w in b.UncertainWords.Where(w => !string.IsNullOrWhiteSpace(w))) row.UncertainWords.Add(w.Trim());
         if (fn) row.Flags.Add("footnote-marker-removed");
+        MarkIllegible(row);
         _poem.Rows.Add(row);
     }
 
@@ -267,9 +277,50 @@ public sealed class BookAssembler
             row.Text = TextNormalizer.Normalize(b.Text ?? b.Right ?? b.Left, _cfg, out fn3);
         }
         if (fn1 || fn2 || fn3) row.Flags.Add("footnote-marker-removed");
+        MarkIllegible(row);
 
         _poem!.Rows.Add(row);
         if (!_cfg.IncludeProse) TrackCounter(row); // in prose books the margin numbers count printed lines, not bayts
+    }
+
+    private const string IllegibleMarker = "[ناخوانا]";
+
+    private void MarkIllegible(Row row)
+    {
+        if (!_cfg.ManuscriptMode) return;
+        bool hasMarker = new[] { row.Text, row.Right, row.Left }
+            .Any(text => text?.Contains(IllegibleMarker, StringComparison.Ordinal) == true);
+        if (hasMarker && !row.UncertainWords.Contains(IllegibleMarker))
+            row.UncertainWords.Add(IllegibleMarker);
+    }
+
+    private void ReportManuscriptUncertainty(PageResult page)
+    {
+        int markers = 0;
+        int uncertainBlocks = 0;
+        foreach (var block in page.Blocks)
+        {
+            if (block.Type is "footnote" or "ornament") continue;
+            bool uncertain = block.Uncertain || block.UncertainWords is { Count: > 0 };
+            foreach (var text in new[] { block.Text, block.Right, block.Left })
+            {
+                if (text == null) continue;
+                int start = 0;
+                while ((start = text.IndexOf(
+                    IllegibleMarker, start, StringComparison.Ordinal)) >= 0)
+                {
+                    markers++;
+                    uncertain = true;
+                    start += IllegibleMarker.Length;
+                }
+            }
+            if (uncertain) uncertainBlocks++;
+        }
+        if (markers > 0 || uncertainBlocks > 0)
+            _book.Issues.Add($"page {page.PdfPage}: manuscript review: " +
+                $"{markers} illegible span(s), {uncertainBlocks} uncertain block(s)");
+        if (!string.IsNullOrWhiteSpace(page.Notes))
+            _book.Issues.Add($"page {page.PdfPage}: manuscript note: {page.Notes}");
     }
 
     // ---- verse counter validation (the numbers printed in the margin every 5 bayts) ----

@@ -32,7 +32,17 @@ public static class SidecarWriter
                 renderDpi = cfg.RenderDpi,
                 pageIndexBase = 1
             },
-            generator = new { model = cfg.Model, baseUrl = cfg.BaseUrl, runDate = DateTime.UtcNow.ToString("yyyy-MM-dd") },
+            generator = new
+            {
+                model = cfg.Model,
+                baseUrl = cfg.BaseUrl,
+                runDate = DateTime.UtcNow.ToString("yyyy-MM-dd"),
+                manuscriptMode = cfg.ManuscriptMode ? (bool?)true : null,
+                manuscriptImageMaxSide = cfg.ManuscriptMode
+                    ? (int?)cfg.ManuscriptImageMaxSide : null,
+                manuscriptJpegQuality = cfg.ManuscriptMode
+                    ? (int?)cfg.ManuscriptJpegQuality : null
+            },
             poet = new { name = book.PoetName, gdbPoetId = book.PoetId, gdbCatId = book.PoetCatId },
             stats = new
             {

@@ -166,7 +166,7 @@ sent, so a re-run (or a run after an interruption) sends only what is missing. A
 
 ## Building the installer (end-user setup.exe)
 
-`installer\build-installer.cmd` (or `build-installer.ps1 -Version 1.0.1`) publishes the Windows app self-contained
+`installer\build-installer.cmd` (or `build-installer.ps1 -Version 1.0.3`) publishes the Windows app self-contained
 (win-x64, no .NET installation needed on the user's PC) and wraps it with Inno Setup into
 `installer\output\Pdf2GdbStudio-Setup-<version>.exe`. The setup installs for the current user without an administrator
 prompt, adds a desktop shortcut and a Start menu shortcut (both on by default) plus an uninstaller, and upgrades an older

@@ -51,9 +51,26 @@ public sealed class ConversionPipeline
         _log = log;
     }
 
-    // prose mode has its own cache: the same page gives a different answer there
-    private string PagesDir => Path.Combine(_workDir, _cfg.IncludeProse ? "pages-prose" : "pages");
-    private string ImagesDir => Path.Combine(_workDir, "images");
+    // Keep old printed-book caches untouched. For manuscripts, separate
+    // models and render settings so an experiment never silently reuses
+    // an earlier model's transcription.
+    private string PagesDir => Path.Combine(_workDir, _cfg.ManuscriptMode
+        ? "pages-manuscript-" + ManuscriptCacheKey()
+        : _cfg.IncludeProse ? "pages-prose" : "pages");
+
+    private string ImagesDir => Path.Combine(_workDir, _cfg.ManuscriptMode
+        ? $"images-manuscript-{_cfg.RenderDpi}-{_cfg.ManuscriptImageMaxSide}-q{_cfg.ManuscriptJpegQuality}"
+        : "images");
+
+    private string ManuscriptCacheKey()
+    {
+        string settings = string.Join("\n", _cfg.BaseUrl.TrimEnd('/'),
+            _cfg.Model, _cfg.IncludeProse.ToString(), _cfg.RenderDpi.ToString(),
+            _cfg.ManuscriptImageMaxSide.ToString(), _cfg.ManuscriptJpegQuality.ToString());
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(settings);
+        return Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(bytes))[..16];
+    }
 
     public async Task<Book> RunAsync(string poetName, IReadOnlyList<int> pages, CancellationToken ct = default)
     {
@@ -108,15 +125,17 @@ public sealed class ConversionPipeline
         }
 
         string image = await _renderer.GetPageImageAsync(page, ImagesDir, ct);
-        byte[] png = await File.ReadAllBytesAsync(image, ct);
-        string userText = PagePrompts.BuildUserText(page, ctx);
+        byte[] imageBytes = await File.ReadAllBytesAsync(image, ct);
+        string userText = PagePrompts.BuildUserText(page, ctx, _cfg.ManuscriptMode);
+        if (_cfg.ManuscriptMode)
+            _log($"  page {page}: sending image ({imageBytes.Length / 1024:N0} KiB) to {_cfg.Model}");
 
         string lastError = "unknown";
         for (int attempt = 0; attempt <= 1; attempt++) // one extra try if the JSON is unusable
         {
             try
             {
-                ChatResult chat = await _client.CompleteAsync(prompt, userText, png, ct);
+                ChatResult chat = await _client.CompleteAsync(prompt, userText, imageBytes, ct);
                 Stats.PromptTokens += chat.PromptTokens;
                 Stats.CompletionTokens += chat.CompletionTokens;
 

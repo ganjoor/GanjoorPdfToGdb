@@ -68,6 +68,10 @@ public sealed class ConversionJob
         var errors = new List<string>();
         if (string.IsNullOrWhiteSpace(o.PoetName)) errors.Add("Poet name is empty.");
         if (string.IsNullOrWhiteSpace(o.OutDir)) errors.Add("Output folder is empty.");
+        if (cfg.ManuscriptMode && cfg.ManuscriptImageMaxSide < 0)
+            errors.Add("ManuscriptImageMaxSide must be zero or a positive pixel count.");
+        if (cfg.ManuscriptMode && (cfg.ManuscriptJpegQuality < 0 || cfg.ManuscriptJpegQuality > 100))
+            errors.Add("ManuscriptJpegQuality must be in the range 0–100.");
         if (!string.IsNullOrWhiteSpace(o.ImagesDir))
         {
             if (!Directory.Exists(o.ImagesDir)) errors.Add("The images folder does not exist.");
@@ -104,7 +108,9 @@ public sealed class ConversionJob
         else
         {
             string? tools = PopplerLocator.Find(_opt.PopplerDir);
-            renderer = new PdftoppmRenderer(_opt.PdfPath!, _cfg.RenderDpi, tools);
+            renderer = new PdftoppmRenderer(
+                _opt.PdfPath!, _cfg.RenderDpi, tools,
+                _cfg.ManuscriptMode, _cfg.ManuscriptImageMaxSide, _cfg.ManuscriptJpegQuality);
         }
 
         var pages = PageRange.Parse(_opt.PagesSpec, renderer.PageCount);
@@ -114,6 +120,11 @@ public sealed class ConversionJob
         try
         {
             _log($"{_opt.Mode}: {pages.Count} page(s) of {renderer.PageCount}; model={_cfg.Model}; endpoint={_cfg.BaseUrl}");
+
+            if (_cfg.ManuscriptMode)
+                _log($"Manuscript OCR: color, max edge={_cfg.ManuscriptImageMaxSide} px, " +
+                     $"JPEG quality={_cfg.ManuscriptJpegQuality} (0=PNG), " +
+                     $"timeout={_cfg.RequestTimeoutSeconds}s per attempt, retries={_cfg.MaxRetries}");
 
             var pipeline = new ConversionPipeline(_cfg, renderer, client, workDir, _log)
             {

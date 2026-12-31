@@ -78,6 +78,12 @@ public sealed class OpenAiCompatibleClient : IDisposable
 
     private string BuildBody(string systemPrompt, string userText, byte[] imagePng)
     {
+        // The image-folder renderer and manuscript mode may provide JPEG instead of PNG.
+        // Match the declared media type to the actual bytes.
+        bool isJpeg = imagePng.Length >= 3 && imagePng[0] == 0xFF &&
+                      imagePng[1] == 0xD8 && imagePng[2] == 0xFF;
+        string mediaType = isJpeg ? "image/jpeg" : "image/png";
+
         var body = new JsonObject
         {
             ["model"] = _cfg.Model,
@@ -95,7 +101,10 @@ public sealed class OpenAiCompatibleClient : IDisposable
                         new JsonObject
                         {
                             ["type"] = "image_url",
-                            ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64," + Convert.ToBase64String(imagePng) }
+                            ["image_url"] = new JsonObject
+                            {
+                                ["url"] = $"data:{mediaType};base64," + Convert.ToBase64String(imagePng)
+                            }
                         }
                     }
                 }

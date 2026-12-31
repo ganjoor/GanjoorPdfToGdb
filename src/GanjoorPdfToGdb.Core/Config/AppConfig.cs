@@ -23,10 +23,22 @@ public sealed class AppConfig
     /// <summary>Ask for response_format=json_object. Automatically disabled if the endpoint rejects it.</summary>
     public bool UseJsonResponseFormat { get; set; } = true;
     public int MaxRetries { get; set; } = 3;
+    [System.ComponentModel.Description("Maximum time for each API attempt. For dense manuscripts, try 600 seconds.")]
     public int RequestTimeoutSeconds { get; set; } = 300;
 
     // ---- Rendering ----
     public int RenderDpi { get; set; } = 200;
+
+    // Manuscripts need different transcription and rendering rules than printed books.
+    [System.ComponentModel.DisplayName("ManuscriptMode")]
+    [System.ComponentModel.Description("Use manuscript-specific OCR instructions, color images, separate caches and uncertainty reporting.")]
+    public bool ManuscriptMode { get; set; } = false;
+
+    [System.ComponentModel.Description("Maximum long edge of rendered manuscript images in pixels (0 = use RenderDpi without a size limit).")]
+    public int ManuscriptImageMaxSide { get; set; } = 2500;
+
+    [System.ComponentModel.Description("JPEG quality in manuscript mode (1–100). Set to 0 for lossless PNG.")]
+    public int ManuscriptJpegQuality { get; set; } = 95;
 
     // ---- Output conventions ----
     /// <summary>Title used when a poem heading carries only a number. {number} and {category} are available.</summary>
@@ -85,6 +97,9 @@ public sealed class AppConfig
             cfg.MaxRetries = (int)Num(root, cfg.MaxRetries, "MaxRetries");
             cfg.RequestTimeoutSeconds = (int)Num(root, cfg.RequestTimeoutSeconds, "RequestTimeoutSeconds");
             cfg.RenderDpi = (int)Num(root, cfg.RenderDpi, "RenderDpi");
+            cfg.ManuscriptMode = Bool(root, cfg.ManuscriptMode, "ManuscriptMode");
+            cfg.ManuscriptImageMaxSide = (int)Num(root, cfg.ManuscriptImageMaxSide, "ManuscriptImageMaxSide");
+            cfg.ManuscriptJpegQuality = (int)Num(root, cfg.ManuscriptJpegQuality, "ManuscriptJpegQuality");
             cfg.PoemTitleTemplate = Str(root, cfg.PoemTitleTemplate, "PoemTitleTemplate")!;
             cfg.UntitledPoemTemplate = Str(root, cfg.UntitledPoemTemplate, "UntitledPoemTemplate")!;
             cfg.DisambiguateDuplicateTitles = Bool(root, cfg.DisambiguateDuplicateTitles, "DisambiguateDuplicateTitles");

@@ -2,11 +2,11 @@ using System.Diagnostics;
 
 namespace GanjoorPdfToGdb;
 
-/// <summary>Turns a 1-based page index into a PNG file.</summary>
+/// <summary>Turns a 1-based page index into an image file.</summary>
 public interface IPageRenderer
 {
     int PageCount { get; }
-    /// <summary>Returns the path of a PNG for the page (rendering it into outDir if needed).</summary>
+    /// <summary>Returns the path of an image for the page (rendering it into outDir if needed).</summary>
     Task<string> GetPageImageAsync(int page, string outDir, CancellationToken ct = default);
 }
 
@@ -73,14 +73,22 @@ public sealed class PdftoppmRenderer : IPageRenderer
     private readonly string _pdf;
     private readonly int _dpi;
     private readonly string? _toolsDir;
+    private readonly bool _manuscriptMode;
+    private readonly int _imageMaxSide;
+    private readonly int _jpegQuality;
     public int PageCount { get; }
 
     /// <param name="toolsDir">Folder with pdftoppm/pdfinfo, or null to use PATH.</param>
-    public PdftoppmRenderer(string pdfPath, int dpi, string? toolsDir = null)
+    public PdftoppmRenderer(
+        string pdfPath, int dpi, string? toolsDir = null,
+        bool manuscriptMode = false, int imageMaxSide = 2500, int jpegQuality = 95)
     {
         _pdf = pdfPath;
         _dpi = dpi;
         _toolsDir = toolsDir;
+        _manuscriptMode = manuscriptMode;
+        _imageMaxSide = imageMaxSide;
+        _jpegQuality = jpegQuality;
         PageCount = ReadPageCount(pdfPath, toolsDir);
     }
 
@@ -88,7 +96,8 @@ public sealed class PdftoppmRenderer : IPageRenderer
     {
         Directory.CreateDirectory(outDir);
         string prefix = Path.Combine(outDir, page.ToString("D4"));
-        string target = prefix + ".png";
+        bool useJpeg = _manuscriptMode && _jpegQuality > 0;
+        string target = prefix + (useJpeg ? ".jpg" : ".png");
         if (File.Exists(target)) return target;
 
         var psi = new ProcessStartInfo(PopplerLocator.ToolPath(_toolsDir, "pdftoppm"))
@@ -98,8 +107,28 @@ public sealed class PdftoppmRenderer : IPageRenderer
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var a in new[] { "-r", _dpi.ToString(), "-gray", "-png", "-singlefile", "-f", page.ToString(), "-l", page.ToString(), _pdf, prefix })
-            psi.ArgumentList.Add(a);
+        // Preserve ink colors and avoid enormous upscaled scans in manuscript mode.
+        var arguments = new List<string> { "-r", _dpi.ToString() };
+        if (_manuscriptMode)
+        {
+            if (_imageMaxSide > 0)
+                arguments.AddRange(new[] { "-scale-to", _imageMaxSide.ToString() });
+        }
+        else
+            arguments.Add("-gray");
+
+        if (useJpeg)
+            arguments.AddRange(new[] { "-jpeg", "-jpegopt", $"quality={_jpegQuality}" });
+        else
+            arguments.Add("-png");
+
+        arguments.AddRange(new[]
+        {
+            "-singlefile", "-f", page.ToString(),
+            "-l", page.ToString(), _pdf, prefix
+        });
+        foreach (var argument in arguments)
+            psi.ArgumentList.Add(argument);
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start pdftoppm.");
         string err = await p.StandardError.ReadToEndAsync(ct);
